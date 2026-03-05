@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THE ACCOUNTING TRAIL</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Special+Elite&family=VT323&family=Courier+Prime:wght@400;700&display=swap');
+
+  :root {
+    --green: #00ff41;
+    --dark-green: #003b00;
+    --amber: #ffb000;
+    --red: #ff2222;
+    --bg: #0a0a0a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'VT323', monospace;
+    color: var(--green);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.12) 2px, rgba(0,0,0,0.12) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  #screen { max-width: 820px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+
+  .crt-border {
+    border: 3px solid var(--green);
+    box-shadow: 0 0 25px rgba(0,255,65,0.4), inset 0 0 30px rgba(0,255,65,0.03);
+    padding: 22px;
+  }
+
+  h1 {
+    font-family: 'Special Elite', serif;
+    font-size: 2.6em;
+    color: var(--amber);
+    text-align: center;
+    text-shadow: 0 0 12px var(--amber), 3px 3px 0 #4a2e00;
+    letter-spacing: 5px;
+    margin-bottom: 4px;
+  }
+
+  .subtitle { text-align: center; color: var(--green); font-size: 1.2em; margin-bottom: 18px; opacity: 0.75; }
+
+  #status-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 14px; }
+
+  .stat-box { border: 1px solid rgba(0,255,65,0.5); padding: 5px 8px; background: rgba(0,255,65,0.04); text-align: center; }
+  .stat-label { color: var(--amber); font-size: 0.8em; display: block; }
+  .stat-value { font-size: 1.4em; color: var(--green); }
+  .stat-value.warn { color: var(--amber); }
+  .stat-value.crit { color: var(--red); }
+
+  #trail-bar-wrap { margin-bottom: 14px; }
+  .trail-label { color: var(--amber); font-size: 1.05em; margin-bottom: 4px; }
+  .trail-bar { height: 18px; background: rgba(0,255,65,0.08); border: 1px solid rgba(0,255,65,0.4); position: relative; overflow: hidden; }
+  .trail-fill { height: 100%; background: linear-gradient(90deg, #003b00, #00ff41); transition: width 0.6s ease; position: relative; }
+  .trail-wagon { position: absolute; right: -4px; top: -3px; font-size: 1.3em; }
+
+  #scene { border: 2px solid rgba(0,255,65,0.6); background: rgba(0,255,65,0.02); padding: 16px; margin-bottom: 14px; min-height: 180px; }
+
+  #scene-art { font-family: 'Courier Prime', monospace; font-size: 0.72em; line-height: 1.2; color: rgba(0,255,65,0.55); white-space: pre; margin-bottom: 10px; text-align: center; }
+
+  #day-title { font-family: 'Special Elite', serif; color: var(--amber); font-size: 1.7em; margin-bottom: 8px; text-shadow: 0 0 6px rgba(255,176,0,0.6); }
+
+  #scene-text { font-size: 1.3em; line-height: 1.55; color: #c8ffcc; white-space: pre-wrap; }
+
+  #clock-display { text-align: center; font-size: 2.2em; color: var(--amber); text-shadow: 0 0 8px var(--amber); margin-bottom: 12px; font-family: 'Courier Prime', monospace; letter-spacing: 2px; }
+
+  #task-panel { border: 1px solid rgba(255,176,0,0.4); background: rgba(255,176,0,0.03); padding: 12px 15px; margin-bottom: 14px; display: none; }
+  .task-header { color: var(--amber); font-size: 1.4em; margin-bottom: 8px; border-bottom: 1px solid rgba(255,176,0,0.3); padding-bottom: 4px; }
+  .task-row { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; font-size: 1.15em; color: rgba(0,255,65,0.4); border-bottom: 1px solid rgba(0,255,65,0.07); }
+  .task-row.active { color: var(--amber); }
+  .task-row.done { color: rgba(0,255,65,0.28); }
+  .task-row.failed-row { color: rgba(255,34,34,0.45); }
+  .task-icon { min-width: 18px; }
+
+  #choices { display: flex; flex-direction: column; gap: 9px; margin-bottom: 15px; }
+
+  .choice-btn {
+    background: transparent;
+    border: 2px solid var(--green);
+    color: var(--green);
+    font-family: 'VT323', monospace;
+    font-size: 1.3em;
+    padding: 11px 16px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s, box-shadow 0.15s;
+    line-height: 1.4;
+  }
+  .choice-btn:hover { background: rgba(0,255,65,0.1); box-shadow: 0 0 12px rgba(0,255,65,0.35); }
+  .choice-btn::before { content: '▶  '; font-size: 0.85em; opacity: 0.55; }
+
+  #journal { border: 1px solid rgba(0,255,65,0.2); padding: 8px 12px; max-height: 110px; overflow-y: auto; font-size: 0.98em; color: rgba(0,255,65,0.5); margin-bottom: 14px; background: rgba(0,0,0,0.25); }
+  .jentry { padding: 2px 0; border-bottom: 1px solid rgba(0,255,65,0.07); }
+  .jentry.bad { color: rgba(255,80,80,0.65); }
+  .jentry.good { color: rgba(0,255,65,0.75); }
+  .jentry.warn { color: rgba(255,176,0,0.7); }
+
+  #next-day-btn { display: none; width: 100%; background: transparent; border: 3px solid var(--amber); color: var(--amber); font-family: 'Special Elite', serif; font-size: 1.7em; padding: 12px; cursor: pointer; letter-spacing: 4px; transition: background 0.2s, box-shadow 0.2s; }
+  #next-day-btn:hover { background: rgba(255,176,0,0.12); box-shadow: 0 0 20px rgba(255,176,0,0.4); }
+
+  .overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; z-index: 10000; justify-content: center; align-items: center; flex-direction: column; text-align: center; padding: 30px; font-family: 'Special Elite', serif; }
+
+  .bars { font-family: 'Courier Prime', monospace; font-size: 1.1em; color: #333; white-space: pre; line-height: 1; margin-bottom: 20px; }
+  .overlay-title { font-size: 2.8em; margin-bottom: 14px; }
+  .overlay-body { font-size: 1.15em; line-height: 1.7; max-width: 520px; color: #aaa; white-space: pre-wrap; }
+  .overlay-law { color: var(--amber); font-size: 1.05em; margin: 14px 0; max-width: 500px; }
+  .overlay-footnote { color: #555; font-size: 0.9em; margin-top: 10px; max-width: 480px; }
+
+  .big-btn { margin-top: 24px; padding: 12px 32px; font-family: 'Special Elite', serif; font-size: 1.5em; border: none; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+  .big-btn:hover { transform: scale(1.05); }
+  .big-btn.red-btn { background: var(--red); color: #fff; }
+  .big-btn.red-btn:hover { box-shadow: 0 0 20px red; }
+  .big-btn.amber-btn { background: var(--amber); color: #000; }
+
+  @keyframes pulse { 0%,100%{text-shadow:0 0 10px var(--amber);} 50%{text-shadow:0 0 30px var(--amber),0 0 60px var(--amber);} }
+  .pulse { animation: pulse 2s ease-in-out infinite; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: #000; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,255,65,0.4); }
+</style>
+</head>
+<body>
+
+<div class="overlay" id="jail-screen">
+  <div class="bars">
+||| ||| ||| ||| ||| ||| ||| ||| |||
+||| ||| ||| ||| ||| ||| ||| ||| |||
+||| ||| ||| ||| ||| ||| ||| ||| |||
+||| ||| ||| ||| ||| ||| ||| ||| |||</div>
+  <div class="overlay-title" style="color:var(--red);">⚖ ARRESTED ⚖</div>
+  <div class="overlay-body" id="jail-reason"></div>
+  <div class="overlay-law" id="jail-law"></div>
+  <div class="overlay-footnote">Real accountants face prison, six-figure fines, and permanent license revocation for financial crimes. The SEC and IRS investigate aggressively.</div>
+  <button class="big-btn red-btn" onclick="restartGame()">START OVER (Released on Bail)</button>
+</div>
+
+<div class="overlay" id="gameover-screen">
+  <div class="overlay-title" style="color:var(--red);">YOU HAVE DIED</div>
+  <div class="overlay-body" id="gameover-reason"></div>
+  <div class="overlay-footnote" style="margin-top:16px;">(of Spreadsheet-Related Causes)</div>
+  <button class="big-btn red-btn" onclick="restartGame()" style="margin-top:24px;">TRY AGAIN</button>
+</div>
+
+<div class="overlay" id="win-screen">
+  <div class="overlay-title pulse" style="color:var(--amber);">🏆 YOU SURVIVED THE TRAIL 🏆</div>
+  <div class="overlay-body" id="win-body"></div>
+  <div class="overlay-footnote" style="margin-top:16px; color:#666;">Your CPA exam is in 6 weeks. Study hours logged: 14 of 300 required. Godspeed.</div>
+  <button class="big-btn amber-btn" onclick="restartGame()">PLAY AGAIN</button>
+</div>
+
+<div id="screen">
+  <div class="crt-border">
+    <h1>THE ACCOUNTING TRAIL</h1>
+    <div class="subtitle">► A Choose-Your-Own-Adventure Through the Fiscal Year ◄</div>
+
+    <div id="status-bar">
+      <div class="stat-box"><span class="stat-label">REPUTATION</span><span class="stat-value" id="s-rep">100</span></div>
+      <div class="stat-box"><span class="stat-label">SANITY</span><span class="stat-value" id="s-san">100</span></div>
+      <div class="stat-box"><span class="stat-label">EARNINGS</span><span class="stat-value" id="s-sal">$0</span></div>
+      <div class="stat-box"><span class="stat-label">DAY</span><span class="stat-value" id="s-day">1/20</span></div>
+    </div>
+
+    <div id="trail-bar-wrap">
+      <div class="trail-label">► TRAIL TO CPA CERTIFICATION ◄</div>
+      <div class="trail-bar"><div class="trail-fill" id="trail-fill" style="width:5%"><span class="trail-wagon">🧮</span></div></div>
+    </div>
+
+    <div id="scene">
+      <pre id="scene-art"></pre>
+      <div id="day-title"></div>
+      <div id="scene-text"></div>
+    </div>
+
+    <div id="clock-display">🕐 <span id="clock-time">8:00 AM</span></div>
+
+    <div id="task-panel">
+      <div class="task-header">📋 TODAY'S AGENDA</div>
+      <div id="task-list"></div>
+    </div>
+
+    <div id="choices"></div>
+
+    <div class="trail-label">📓 WORK LOG:</div>
+    <div id="journal"></div>
+
+    <button id="next-day-btn" onclick="nextDay()">► CONTINUE TO NEXT DAY ◄</button>
+  </div>
+</div>
+
+<script>
+let G = { day:1, maxDays:20, rep:100, sanity:100, salary:0, clockIn:null, journal:[] };
+let C = {};
+let clock = { h:8, m:0 };
+let taskIdx = 0;
+
+const DAYS = {
+  1: {
+    title:"DAY 1 — THE FIRST DAY",
+    tasks:["Get workstation set up","Attend new-hire orientation","Review Chart of Accounts","Record first vendor invoice"],
+    art:`   ___________\n  |  MERIDIAN  |\n  |  & ASSOC.  |\n  |____________|\n  [============]`,
+    intro:`You arrive at Meridian & Associates. The fluorescent lights hum. Someone microwaved fish in the break room. Your desk has a sticky note: "Month-end close in 3 weeks. Good luck."\n\nIT has set up your computer with a temporary password they forgot to write down. You spend 40 minutes on hold with the help desk. Welcome to the profession.`,
+    nodes:{
+      start:{
+        text:`Finally logged in. Your manager Linda drops a vendor invoice on your desk — $4,250 for office supplies.\n\n"Record this," she says. "Chart of accounts is on the shared drive. Under 'Stuff.' You'll find it."\n\nThere are three folders named Stuff.`,
+        choices:[
+          {label:"Search all three folders until you find the right one",next:'invoice_right',time:40,rep:2,sal:20,log:"Found CoA after digging — entry recorded correctly",logtype:'good'},
+          {label:"Ask Linda directly which folder it is",next:'invoice_ask',time:15,rep:0,san:-2,log:"Asked Linda for folder location on Day 1",logtype:'warn'},
+          {label:"Guess and file it under 'General Expenses' without verifying",next:'invoice_wrong',time:10,rep:-8,san:2,log:"Guessed on first journal entry — had to be corrected",logtype:'bad'},
+          {label:"Email IT support to locate the file",next:'invoice_it',time:60,rep:-12,san:-5,sal:-20,log:"Emailed IT — invoice never recorded on Day 1",logtype:'bad'},
+        ]
+      },
+      invoice_right:{
+        text:`You find it. You record the invoice correctly: debit Office Supplies Expense, credit Accounts Payable.\n\nLinda glances at your screen. "Not bad," she says.\n\nIn accounting, this is equivalent to a standing ovation. You feel mildly competent. The feeling passes within the hour.`,
+        choices:[{label:"Close out the day",next:'__done',time:30,rep:3,sal:30,log:"Day 1 complete — solid start",logtype:'good'}]
+      },
+      invoice_ask:{
+        text:`Linda sighs — not unkindly — and points to the folder dated 2024. "The others are from mergers we don't talk about."\n\nYou record the invoice correctly. She's unbothered, but you can tell she's quietly noting that you needed direction on something you probably should have solved yourself.`,
+        choices:[{label:"Close out the day",next:'__done',time:25,rep:0,sal:20,log:"Day 1 complete — needed guidance on folder location",logtype:'warn'}]
+      },
+      invoice_wrong:{
+        text:`At 4:45 PM, Linda does a quick review and flags it.\n\n"Office supplies goes under Office Supplies Expense. Not General Expenses. General Expenses is for things nobody can explain. This is not one of those things."\n\nShe corrects it. You wish the floor would absorb you. It does not.`,
+        choices:[{label:"Close out the day",next:'__done',time:10,rep:-5,san:-8,log:"First entry corrected by manager at EOD",logtype:'bad'}]
+      },
+      invoice_it:{
+        text:`IT responds four hours later. They cannot find the file. They suggest a helpdesk ticket. The ticket is assigned to someone named Dave who has been on vacation since Tuesday.\n\nYou end Day 1 having not recorded a single transaction. Linda finds out at 5:02 PM.`,
+        choices:[{label:"Survive the conversation with Linda",next:'__done',time:5,rep:-14,san:-10,log:"Invoice unrecorded Day 1 — Linda not pleased",logtype:'bad'}]
+      },
+    }
+  },
+
+  2:{
+    title:"DAY 2 — BANK RECONCILIATION",
+    tasks:["Download statement","Match 47 transactions","Investigate $1,616 gap","Get manager sign-off"],
+    art:`  ┌──────────────────┐\n  │  BANK STATEMENT  │\n  │  Bal:  $42,819   │\n  │  Books: $41,203  │\n  │  DIFF:  $1,616   │\n  └──────────────────┘`,
+    intro:`Your manager drops a bank statement at 8:02 AM.\n\n"Reconcile this by lunch."\n\nShe is already walking away. The bank shows $42,819. Your books show $41,203. Somewhere in 47 transactions is a $1,616 mistake. You will find it. Probably.`,
+    nodes:{
+      start:{
+        text:`Transaction 23. Check #4471 for $808 appears twice — entered Monday, entered again Wednesday. Someone hit duplicate. The $1,616 discrepancy is solved.\n\nNow you have to decide what to do about it.`,
+        choices:[
+          {label:"Void the duplicate, document the correction with a clear note, attach original check image",next:'rec_correct',time:45,rep:8,sal:30,log:"Found and properly corrected duplicate entry",logtype:'good'},
+          {label:"Create an $808 offsetting entry labeled 'adjustment' — reconciliation will balance",next:'rec_offset',time:20,rep:-15,san:2,log:"Created vague offsetting entry — auditors questioned it later",logtype:'bad'},
+          {label:"Delete one of the entries without writing anything down",next:'rec_delete',time:10,rep:-20,san:0,log:"Deleted entry with no documentation — broken audit trail",logtype:'bad'},
+          {label:"Leave the discrepancy and note 'under investigation' on the form",next:'rec_ignore',time:5,rep:-12,san:-8,log:"Submitted unreconciled rec — Linda made you redo it",logtype:'bad'},
+        ]
+      },
+      rec_correct:{
+        text:`The reconciliation zeros out perfectly. Linda signs it without comment.\n\nIn this office, a signature without comment is the highest possible praise. You file it and move on.`,
+        choices:[{label:"Continue",next:'__done',time:20,rep:5,sal:40,log:"Bank rec signed off — clean",logtype:'good'}]
+      },
+      rec_offset:{
+        text:`It balances. Linda signs it. You feel good.\n\nThree weeks later, auditors ask what "adjustment" refers to. You reconstruct the story. It takes 45 minutes and makes you look sloppy.\n\n"Document everything the first time," Linda says. This is the third time she has said this.`,
+        choices:[{label:"Continue — lesson noted again",next:'__done',time:20,rep:-8,sal:20,log:"Auditors questioned unexplained adjustment entry",logtype:'bad'}]
+      },
+      rec_delete:{
+        text:`The numbers balance. You move on.\n\nFour months later, during the annual audit, the auditors find a transaction that was deleted without a void record. They call it a broken audit trail. They want a written explanation.\n\nYou write the explanation. It is not a fun document to write.`,
+        choices:[{label:"Continue — this follows you for a while",next:'__done',time:10,rep:-22,san:-12,log:"Audit trail violation discovered months later — written up",logtype:'bad'}]
+      },
+      rec_ignore:{
+        text:`Linda stares at the $1,616 variance. Then at you.\n\n"This is not reconciled."\n\n"No," you agree.\n\nYou spend the rest of the afternoon fixing it in front of her while she periodically checks on your progress. It is as uncomfortable as it sounds.`,
+        choices:[{label:"Continue — character-building experience",next:'__done',time:60,rep:-12,san:-15,log:"Incomplete rec — redone in front of Linda",logtype:'bad'}]
+      },
+    }
+  },
+
+  3:{
+    title:"DAY 3 — ACCOUNTS PAYABLE",
+    tasks:["Sort 73 invoices","Process 12 overdue","Handle Stenson Supply call","Complete 3-way match"],
+    art:`  📬 INBOX: 73 invoices\n  📭 DONE: 0\n  ⏰ OVERDUE: 12\n  ☎ STENSON SUPPLY: irate`,
+    intro:`The AP inbox has 73 invoices. Twelve are overdue. Stenson Supply has called four times since Monday.\n\nYour coworker Marcus passes and whispers "Good luck" without slowing down.\n\nYou open the oldest invoice. It is six weeks old. You get to work.`,
+    nodes:{
+      start:{
+        text:`You're halfway through when Stenson Supply calls again. Roy, the owner, is furious. $14,300, 30 days late. He wants to know why no one has called him back.\n\nYou are the person who answers.`,
+        choices:[
+          {label:"Apologize directly, give him a real payment date, escalate to Linda for approval",next:'vendor_good',time:25,rep:10,san:-5,sal:20,log:"Handled vendor call professionally — payment expedited",logtype:'good'},
+          {label:"Tell him the check is 'in the mail' to buy time",next:'vendor_lie',time:5,rep:-20,san:2,log:"Told vendor check was mailed — it was not",logtype:'bad'},
+          {label:"Send him to voicemail and flag it for tomorrow",next:'vendor_vm',time:1,rep:-15,san:5,log:"Sent angry vendor to voicemail",logtype:'bad'},
+          {label:"Tell him to contact legal if he has a dispute",next:'vendor_legal',time:2,rep:-28,san:3,log:"Threatened 11-year vendor with legal dept — partner was called",logtype:'bad'},
+        ]
+      },
+      vendor_good:{
+        text:`Roy is still irritated but settles once you give him a real commitment and a real date. Linda approves an expedited payment. The relationship survives.\n\nYou return to the invoice pile. Marcus gives you a nod from across the room. This is the highest form of peer recognition available here.`,
+        choices:[{label:"Finish the AP batch",next:'__done',time:60,rep:5,sal:35,log:"AP batch complete — Stenson relationship intact",logtype:'good'}]
+      },
+      vendor_lie:{
+        text:`Two days pass. No check arrives. Roy calls back, louder. He asks to speak to your manager.\n\nLinda comes to find you. Her expression is one of someone who hoped this would not happen again.\n\n"Why did you tell him the check was in the mail?"\n\nYou do not have a good answer.`,
+        choices:[{label:"Call Roy back with the truth and process the payment",next:'vendor_lie_fix',time:40,rep:-12,san:-10,log:"Had to walk back vendor lie — Linda involved",logtype:'bad'}]
+      },
+      vendor_lie_fix:{
+        text:`Roy accepts your honest explanation. The payment goes out. You are not fired, but Linda's note in your file reads "requires coaching on client communication."\n\nThis is not the note you wanted.`,
+        choices:[{label:"Continue — file note acknowledged",next:'__done',time:10,rep:-5,san:-8,log:"AP day resolved — file note added",logtype:'bad'}]
+      },
+      vendor_vm:{
+        text:`Roy calls three more times and eventually reaches Linda directly. She processes the payment and tells you, calmly, that voicemail is a delay tool, not a resolution tool.\n\n"Delays cost us," she says.`,
+        choices:[{label:"Continue",next:'__done',time:30,rep:-10,sal:15,log:"Vendor avoidance caught — Linda processed it instead",logtype:'bad'}]
+      },
+      vendor_legal:{
+        text:`Roy does not contact legal. He contacts the partner, who contacts Linda, who contacts you.\n\nThe conversation is short. You spend the rest of the day wondering if short is better or worse than long when the partner is involved.`,
+        choices:[{label:"Apologize to all parties and survive",next:'__done',time:20,rep:-25,san:-15,log:"Threatened long-term vendor — partner notified",logtype:'bad'}]
+      },
+    }
+  },
+
+  4:{
+    title:"DAY 4 — AUDIT PREP",
+    tasks:["Receive audit notice","Build 18-month checklist","Excavate the shoebox archive","Flag suspicious receipt"],
+    art:`  ⚠ AUDIT NOTICE ⚠\n  From: State Revenue Dept\n  Scope: 18 months\n  Arrival: 10 days\n  Archive state: shoebox`,
+    intro:`An audit notice arrives at 9 AM. State examiners. Ten days to pull 18 months of records.\n\nLinda says the archive is "organized chronologically, in spirit." You locate it: one filing cabinet, two boxes, and a shoebox labeled MISC 2023 PROBABLY.\n\nYou put on your metaphorical hard hat.`,
+    nodes:{
+      start:{
+        text:`Inside the shoebox: mostly legitimate receipts. Then one that isn't.\n\n$12,000. The Grand Palms Resort & Casino. Submitted by an executive under "team building — offsite strategy session." There is no guest list. No agenda. No follow-up report. Just a $12,000 casino receipt in a shoebox.`,
+        choices:[
+          {label:"Record it accurately and flag it to Linda immediately with full documentation",next:'receipt_flag',time:30,rep:12,san:-5,sal:20,log:"Flagged $12K casino receipt to manager",logtype:'good'},
+          {label:"File it under 'Miscellaneous — Strategy' and keep moving",next:'receipt_misc',time:10,rep:-15,san:2,log:"Buried suspicious receipt in vague category",logtype:'bad'},
+          {label:"Shred it — this looks like someone's problem and you don't want to be near it",next:'shred_jail',rep:-100,san:5,jail:true,jailReason:"You destroyed a financial document during active audit preparation. This constitutes obstruction of justice under the Sarbanes-Oxley Act.",jailLaw:"18 U.S.C. § 1519 — Destruction of audit documents. Up to 20 years imprisonment.",log:"Destroyed document during audit prep — arrested",logtype:'bad',choices:[]},
+          {label:"Set it aside and bring it to Linda privately at end of day",next:'receipt_eod',time:20,rep:5,san:0,log:"Set aside receipt — flagged to Linda at EOD",logtype:'warn'},
+        ]
+      },
+      receipt_flag:{
+        text:`Linda's expression goes very still.\n\nShe takes it to the partner. An internal investigation begins quietly. The executive is eventually asked to reimburse $12,000. The partner mentions you by name in the end-of-year summary as having "demonstrated sound professional judgment."\n\nYou save the email. You read it twice.`,
+        choices:[{label:"Continue audit prep",next:'__done',time:60,rep:8,sal:40,log:"Audit prep on track — flagged issue handled",logtype:'good'}]
+      },
+      receipt_misc:{
+        text:`You move on. During the actual audit, the state examiner pulls your Miscellaneous category and finds a $12,000 casino receipt with no supporting documentation.\n\n"Why is this here?" she asks.\n\n"I wasn't sure where it went," you say.\n\nShe writes a very long note.`,
+        choices:[{label:"Continue — this becomes an audit finding",next:'__done',time:40,rep:-10,sal:20,log:"Misclassified receipt becomes audit finding",logtype:'bad'}]
+      },
+      receipt_eod:{
+        text:`You bring it to Linda at 5:15 PM. She escalates to the partner. The outcome is the same as if you'd flagged it at 10 AM, just slower.\n\n"Come to me with things like this immediately," Linda says. "Not at end of day."`,
+        choices:[{label:"Continue — timing note taken",next:'__done',time:30,rep:3,sal:25,log:"Receipt flagged EOD — Linda said come sooner next time",logtype:'warn'}]
+      },
+    }
+  },
+
+  5:{
+    title:"DAY 5 — PAYROLL FRIDAY",
+    tasks:["Pull all 47 timesheets","Calculate withholdings","Fix flagged errors","Submit by 5 PM"],
+    art:`  👷 47 EMPLOYEES\n  💰 PAY PERIOD END\n  ⏰ DEADLINE: 5:00 PM\n  ☠ CONSEQUENCES: REAL`,
+    intro:`Friday. Payroll must go out today. Forty-seven people are expecting to be paid this weekend.\n\nThe system has flagged three errors. The most alarming: employee #31 has a gross pay listed as $18,700 for this two-week period. His usual check is $1,870. Someone typed an extra zero.\n\nIt is 8:15 AM. You have until 5.`,
+    nodes:{
+      start:{
+        text:`Employee #31 is Marcus. Your coworker. The man who gave you that nod on Day 3.\n\nHis bank would likely freeze the deposit. He'd spend the weekend locked out of his money. You have caught this before anyone processed it.\n\nWhat do you do?`,
+        choices:[
+          {label:"Fix it, document the correction fully, and send Marcus a quick heads-up so he's not confused",next:'payroll_fix',time:20,rep:10,sal:30,log:"Caught decimal error — documented and notified Marcus",logtype:'good'},
+          {label:"Fix it silently — it's an internal correction, no need to tell Marcus",next:'payroll_silent',time:10,rep:-5,sal:20,log:"Fixed payroll error without documentation or notification",logtype:'warn'},
+          {label:"Submit as-is and process a correction next cycle — the correction workflow exists for a reason",next:'payroll_submit',time:5,rep:-30,san:-15,sal:-20,log:"Submitted $18,700 — Marcus's bank froze his account",logtype:'bad'},
+          {label:"Flag it to Linda before touching anything",next:'payroll_linda',time:15,rep:5,sal:15,log:"Escalated payroll error to Linda before correcting",logtype:'good'},
+        ]
+      },
+      payroll_fix:{
+        text:`Marcus gets the right amount. He doesn't know anything happened.\n\nPayroll submits at 4:47 PM. All 47 checks go out correctly.\n\nYou close your laptop at 5:03 PM. This is what a good day looks like: nothing dramatic, everything right.`,
+        choices:[{label:"Head home",next:'__done',time:30,rep:5,sal:40,san:5,log:"Payroll submitted correctly and on time",logtype:'good'}]
+      },
+      payroll_silent:{
+        text:`Everything goes out correctly. But three months later, the auditors flag your correction as an unexplained manual override with no supporting note.\n\n"Always document payroll adjustments," Linda says. It is the fourth time she has said something like this.\n\nYou are keeping count.`,
+        choices:[{label:"Continue — documented now",next:'__done',time:20,rep:-3,sal:25,log:"Undocumented correction flagged in audit",logtype:'warn'}]
+      },
+      payroll_submit:{
+        text:`Marcus's bank freezes the deposit. He can't access his money over the weekend. He is not quiet about it Monday morning.\n\nThe firm issues a formal apology. A correction takes three days. Your file is updated with a note about "payroll error resulting in employee hardship."`,
+        choices:[{label:"Continue — costly lesson",next:'__done',time:30,rep:-25,san:-20,log:"Payroll error caused employee hardship — formal apology issued",logtype:'bad'}]
+      },
+      payroll_linda:{
+        text:`Linda confirms the error, tells you to fix it with documentation. You do. Payroll goes out correctly.\n\n"Good catch," she says.\n\nBy your count, this is the second compliment in five days. You are, statistically, on track.`,
+        choices:[{label:"Head home at a reasonable hour",next:'__done',time:25,rep:8,sal:30,san:3,log:"Linda said 'good catch' — payroll clean",logtype:'good'}]
+      },
+    }
+  },
+
+  6:{
+    title:"DAY 6 — EXPENSE REPORTS",
+    tasks:["Review all Q3 expenses","Assess CEO meals","Handle adult entertainment receipt","Submit audit findings"],
+    art:`  CEO meals: $34,000\n  CFO 'morale': Cabo\n  Sales receipt: 🚩🚩🚩\n  Your job: Unfortunately yes`,
+    intro:`Q3 expense reports have arrived. The CEO spent $34,000 on client dinners. The CFO filed a Cabo trip under "team morale." And near the bottom: a receipt from an adult entertainment venue labeled "client entertainment — business development."\n\nYou stare at it.\n\nThen a bit longer.`,
+    nodes:{
+      start:{
+        text:`The receipt is $1,800. The venue name leaves nothing to the imagination. The IRS has no provision for adult entertainment as a business deduction — not for any client, any industry, any amount.\n\nThe name on the receipt is a Senior Vice President who has been at this firm for eleven years.\n\nYou have to decide what to do.`,
+        choices:[
+          {label:"Deny it in writing, cite the specific IRS code, document every step",next:'club_deny',time:25,rep:15,san:-5,sal:25,log:"Denied entertainment receipt with IRS citation",logtype:'good'},
+          {label:"Approve it quietly under 'Entertainment' — it's not your fight",next:'club_approve',rep:-40,san:2,jail:true,jailReason:"You approved a knowingly non-deductible adult entertainment expense and classified it as a legitimate business deduction.",jailLaw:"26 U.S.C. § 7206 — Filing false tax returns. Up to 3 years imprisonment + $250,000 fine. Your CPA license is permanently revoked.",log:"Approved fraudulent expense — arrested",logtype:'bad',choices:[]},
+          {label:"Re-label it as 'client dinner' so it looks like a meal",next:'relabel_jail',rep:-50,san:2,jail:true,jailReason:"You deliberately mislabeled a fraudulent expense to conceal its nature from the IRS. This is falsification of financial records.",jailLaw:"26 U.S.C. § 7206 + 18 U.S.C. § 1001 — False statements and fraudulent returns. Up to 5 years prison.",log:"Relabeled fraudulent expense — arrested",logtype:'bad',choices:[]},
+          {label:"Take it directly to the Partner, bypassing the SVP entirely",next:'club_partner',time:30,rep:10,san:-8,sal:20,log:"Escalated improper expense directly to Partner",logtype:'good'},
+        ]
+      },
+      club_deny:{
+        text:`You send a denial with the IRS citation attached.\n\nThe SVP calls you. He is not happy. "Do you know who I am?"\n\nYou know who he is. You cite the code again, politely.\n\nHe escalates to the Partner. The Partner backs you up. The receipt is denied. The SVP does not speak to you for a month. This is a completely acceptable outcome.`,
+        choices:[{label:"Submit audit findings and close the day",next:'__done',time:20,rep:10,sal:30,log:"Held firm — Partner supported your denial",logtype:'good'}]
+      },
+      club_partner:{
+        text:`The Partner handles it. The receipt is denied. The SVP is spoken to privately.\n\nYou are told only that you "handled that appropriately." You receive no further detail, which is how these things work.\n\nYou return to the CEO's $34,000 in meals. A different problem for a different day.`,
+        choices:[{label:"Close the day",next:'__done',time:25,rep:8,sal:25,log:"Partner resolved improper expense — you navigated correctly",logtype:'good'}]
+      },
+    }
+  },
+
+  7:{
+    title:"DAY 7 — MONTH-END CLOSE",
+    tasks:["Record all accruals","Run depreciation schedule","Revenue recognition review","Run trial balance"],
+    art:`  □ Accrue liabilities\n  □ Depreciation run\n  □ Sub-ledger close\n  □ Revenue recognition\n  □ Trial balance\n  □ Survive`,
+    intro:`Month-end close. Every transaction accounted for. Every accrual recorded. Revenue recognized correctly — not when cash arrives, not when someone feels good about it, but when it has actually been earned.\n\nYou have strong coffee. You have a checklist. One of those will be enough.`,
+    nodes:{
+      start:{
+        text:`Revenue recognition review. Client Hargrove Industries paid $60,000 upfront for a 6-month contract that began this month.\n\nA prior entry recorded the full $60,000 as revenue this period.\n\nOnly one month of services have been delivered. By any reading of ASC 606, only $10,000 has been earned.`,
+        choices:[
+          {label:"Reverse it: record $10,000 revenue and $50,000 as deferred revenue on the balance sheet",next:'rev_correct',time:35,rep:12,sal:30,log:"Corrected premature revenue recognition per ASC 606",logtype:'good'},
+          {label:"Leave it — cash was received, the contract is signed, it's their money now",next:'rev_leave',rep:-40,san:0,jail:true,jailReason:"You knowingly left overstated revenue on financial statements. This misrepresents the company's financial position to investors and creditors under GAAP.",jailLaw:"SEC Rule 10b-5 — Securities fraud. Under ASC 606, revenue is recognized when performance obligations are satisfied. Up to 20 years imprisonment.",log:"Left overstated revenue uncorrected — fraud charge",logtype:'bad',choices:[]},
+          {label:"Split it 50/50 — $30K this month, $30K next month, seems balanced",next:'rev_split',time:15,rep:-18,san:0,log:"Arbitrary revenue split — GAAP violation flagged",logtype:'bad'},
+          {label:"Ask Linda to review the treatment before you touch the entry",next:'rev_flag',time:20,rep:8,sal:20,log:"Flagged revenue question to Linda before acting",logtype:'good'},
+        ]
+      },
+      rev_correct:{
+        text:`You reverse the original entry. $10,000 revenue. $50,000 deferred revenue, sitting on the liability side of the balance sheet where it belongs.\n\nLinda reviews the trial balance. She points at your entry.\n\n"This is right."\n\nThe fluorescent light above your desk flickers. You take it as a sign.`,
+        choices:[{label:"Run the final trial balance and close",next:'__done',time:45,rep:5,sal:35,log:"Month-end close complete — trial balance clean",logtype:'good'}]
+      },
+      rev_split:{
+        text:`Linda asks you to walk her through your methodology.\n\nYou explain. She is quiet for a moment.\n\n"That's not how ASC 606 works." She walks you through the correct treatment. You fix the entry. The close takes an extra hour.\n\nYou leave at 7 PM.`,
+        choices:[{label:"Continue — you will remember ASC 606 now",next:'__done',time:60,rep:-8,san:-12,log:"Revenue entry corrected by Linda — left at 7 PM",logtype:'bad'}]
+      },
+      rev_flag:{
+        text:`Linda confirms the treatment: $10,000 revenue, $50,000 deferred. You make the entry exactly as she describes.\n\nShe nods. "Good instinct to ask on this one."\n\nThis is the second compliment this week. You are finding your footing.`,
+        choices:[{label:"Close the books and leave at a decent hour",next:'__done',time:35,rep:7,sal:25,san:3,log:"Correct revenue entry confirmed by Linda",logtype:'good'}]
+      },
+    }
+  },
+
+  8:{
+    title:"DAY 8 — INVENTORY MYSTERY",
+    tasks:["Reconcile physical count","Investigate $47K gap","Handle the unexplained $24K","Process approved write-offs"],
+    art:`  Warehouse A:  1,204 units\n  Warehouse B:    847 units\n  System says:  2,317 units\n  Missing:        266 units\n  Value:         $47,000`,
+    intro:`The inventory count doesn't match the system. A $47,000 gap. You identify two distinct problems: $23,000 in inventory that was damaged and never written off, and $24,000 that has simply vanished with no trail — no damage report, no transfer record, nothing.`,
+    nodes:{
+      start:{
+        text:`The damaged $23,000 is straightforward — write it off with documentation. The missing $24,000 is not.\n\nThere is no record of what happened to it. It could be a data entry error. It could be theft. You cannot tell yet.\n\nYou must decide how to handle the unknown $24,000 on the books right now.`,
+        choices:[
+          {label:"Write off the $23K damage accurately. Flag the $24K missing for investigation — do NOT write it off yet.",next:'inv_correct',time:40,rep:12,sal:30,log:"Handled inventory discrepancy correctly — investigation initiated",logtype:'good'},
+          {label:"Write off the full $47K as 'shrinkage' and close the file",next:'inv_shrinkage',time:10,rep:-20,san:2,log:"Wrote off $47K without investigation — auditors asked questions",logtype:'bad'},
+          {label:"Adjust the system to match the physical count — make the numbers agree",next:'inv_adjust',rep:-50,san:0,jail:true,jailReason:"You manipulated inventory records to conceal a potential theft, falsifying financial statements.",jailLaw:"18 U.S.C. § 1341 — Fraud. Falsifying records that are submitted to investors or lenders. Up to 20 years imprisonment.",log:"Altered inventory records to hide discrepancy — arrested",logtype:'bad',choices:[]},
+          {label:"Report everything to Linda and request a formal investigation before touching the records",next:'inv_report',time:25,rep:15,sal:25,log:"Reported full discrepancy — investigation initiated",logtype:'good'},
+        ]
+      },
+      inv_correct:{
+        text:`Linda initiates a warehouse investigation. Security footage eventually reveals the answer: $24,000 in inventory was shipped to the wrong address two months ago and no one filed the transfer paperwork.\n\nThe inventory is recovered. The error is reversed.\n\nYour documentation prevented a $24,000 mistake from becoming permanent.`,
+        choices:[{label:"Complete the write-offs and close",next:'__done',time:30,rep:8,sal:35,log:"Inventory mystery solved — $24K recovered via investigation",logtype:'good'}]
+      },
+      inv_shrinkage:{
+        text:`You file it and move on. Months later, the auditors pull the write-off and ask for the investigation that preceded it.\n\nThere was no investigation.\n\n"You wrote off $47,000 as shrinkage without any supporting documentation or inquiry?" the auditor asks.\n\n"It seemed like shrinkage," you say.\n\nThis does not end the conversation well.`,
+        choices:[{label:"Continue — auditors are not done",next:'__done',time:20,rep:-15,san:-12,log:"Auditors questioned $47K unsupported write-off",logtype:'bad'}]
+      },
+      inv_report:{
+        text:`Linda is visibly pleased that you came to her before adjusting anything.\n\nThe investigation runs. Loading dock error confirmed. Records corrected. Linda adds a note to your file: "Brings issues forward with supporting analysis. Good professional habit."`,
+        choices:[{label:"Continue — positive file note",next:'__done',time:25,rep:12,sal:30,san:5,log:"Linda: 'Good professional habit' — positive file note",logtype:'good'}]
+      },
+    }
+  },
+
+  9:{
+    title:"DAY 9 — DEADLINE CRUNCH",
+    tasks:["Chase missing client docs","Complete 9 tax forms","E-file all extensions","Survive"],
+    art:`  ⏰ TAX EXTENSION: TOMORROW\n  Forms needed: 9\n  Forms done: 2\n  Client Donaldson: AWOL\n  Your lunch: cancelled`,
+    intro:`Tax extension deadline: tomorrow at midnight. Nine forms. One critical client — Donaldson LLC — hasn't sent their documents despite three emails and two calls.\n\nYou pour your second coffee before sitting down. It is 8:00 AM.`,
+    nodes:{
+      start:{
+        text:`Donaldson LLC's owner Carl finally answers at 10 AM. "I'll send them soon," he says.\n\nYou have worked here long enough to know what "soon" means when it comes from Carl. It means not soon.`,
+        choices:[
+          {label:"Tell Carl directly: documents by 2 PM or you cannot file his extension on time",next:'deadline_firm',time:15,rep:8,sal:20,log:"Set firm deadline with client — docs arrived at 1:47 PM",logtype:'good'},
+          {label:"Accept 'soon' and wait — trust the process",next:'deadline_wait',time:120,rep:-10,san:-15,log:"Waited for Carl — docs arrived at 10:45 PM",logtype:'bad'},
+          {label:"File Donaldson's extension with estimated numbers and amend later",next:'deadline_estimate',time:20,rep:-15,san:0,sal:-10,log:"Filed estimated numbers without client approval — had to amend",logtype:'bad'},
+          {label:"Escalate the situation to Linda — this is a client management issue above your level",next:'deadline_linda',time:10,rep:5,sal:15,log:"Escalated unresponsive client to manager",logtype:'warn'},
+        ]
+      },
+      deadline_firm:{
+        text:`Carl sends the documents at 1:47 PM. You file the extension at 9:30 PM. All nine forms submitted.\n\nYou eat cold leftovers at 10:15 PM at your kitchen counter. You feel unreasonably proud. This is what discipline looks like.`,
+        choices:[{label:"Close the laptop",next:'__done',time:30,rep:5,sal:40,san:-3,log:"All extensions filed on time — long day, done right",logtype:'good'}]
+      },
+      deadline_wait:{
+        text:`Carl sends the documents at 10:45 PM. You process and file at 11:58 PM. Two minutes before midnight.\n\nThe confirmation email arrives at 11:59. You sit at your desk for 60 seconds without moving.\n\nYou do not sleep well.`,
+        choices:[{label:"Continue — made it, barely",next:'__done',time:15,rep:-5,san:-20,sal:25,log:"Filed at 11:59 — made it but never doing this again",logtype:'warn'}]
+      },
+      deadline_estimate:{
+        text:`Carl's actual numbers arrive the next morning and are materially different from your estimates. You need to file an amendment. Amending takes longer than the original. Linda is not pleased.\n\n"Never file estimates without client sign-off," she says.`,
+        choices:[{label:"File the amendment",next:'__done',time:60,rep:-15,san:-10,log:"Had to amend Donaldson return next day",logtype:'bad'}]
+      },
+      deadline_linda:{
+        text:`Linda calls Carl herself. He sends the documents in 20 minutes.\n\nThere is apparently a tone of voice that works on Carl that you have not yet developed. "You'll learn it," Linda says, almost warmly.`,
+        choices:[{label:"File everything and close out",next:'__done',time:60,rep:3,sal:30,log:"Linda resolved client issue — all forms filed on time",logtype:'good'}]
+      },
+    }
+  },
+
+  10:{
+    title:"DAY 10 — THE AUDITORS ARRIVE",
+    tasks:["Set up conference room","Answer Day 1 questions","Pull 200+ document samples","Brief your manager"],
+    art:`  🕴 Thompson & Reed, CPAs\n  ─────────────────────\n  Binders: 4 (large)\n  Questions: Many\n  Humor: None visible\n  Coffee: Black, no sugar`,
+    intro:`Thompson and Reed arrive at 9 AM. They have binders. They have lists. They will be here for three days.\n\nThompson shakes your hand. His grip says he has seen things you have not yet seen. Reed says nothing and begins arranging papers immediately.\n\n"We'll start with revenue," Thompson says.`,
+    nodes:{
+      start:{
+        text:`Thompson opens his laptop and turns it toward you.\n\n"This $180,000 in Q3 revenue — the contract shows services were delivered in Q4. Walk me through your reasoning for the Q3 recognition."`,
+        choices:[
+          {label:"'You're correct — that's a misstatement. We'll prepare a correcting entry today.'",next:'audit_honest',time:30,rep:15,sal:20,log:"Acknowledged audit finding openly and directly",logtype:'good'},
+          {label:"'The client preferred to have it recorded in Q3, so we accommodated them.'",next:'audit_client_wanted',time:10,rep:-30,san:-5,log:"'Client preferred Q3' — auditor wrote this in his report",logtype:'bad'},
+          {label:"'Our policy allows recognition flexibility based on billing milestones.'",next:'audit_policy',time:15,rep:-20,san:-5,log:"Cited nonexistent flexible policy — auditor asked for it in writing",logtype:'bad'},
+          {label:"'I'm not fully familiar with that entry — let me bring in my manager.'",next:'audit_defer',time:20,rep:0,san:0,log:"Deferred audit question to manager",logtype:'warn'},
+        ]
+      },
+      audit_honest:{
+        text:`Thompson writes something in his binder. Then he looks at you.\n\n"I appreciate the directness. That's not always what I get in these rooms."\n\nThe correction is made. The audit continues. On Day 3, Reed tells your manager that you were "cooperative and accurate." This goes in your file.`,
+        choices:[{label:"Continue through the audit",next:'__done',time:60,rep:10,sal:35,log:"Auditor noted you were 'cooperative and accurate'",logtype:'good'}]
+      },
+      audit_client_wanted:{
+        text:`Thompson stares at you. He writes quite a long sentence in his binder.\n\n"What the client preferred is not a GAAP principle," he says.\n\nYou are now quoted in an audit report. The quote is not flattering.`,
+        choices:[{label:"Continue — your quote is in the report",next:'__done',time:40,rep:-15,san:-15,log:"Auditor quoted your reasoning — it's in writing now",logtype:'bad'}]
+      },
+      audit_policy:{
+        text:`Thompson asks to see this policy in writing.\n\nThere is a pause.\n\nYou explain it's more of an informal understanding.\n\nHe writes another long sentence. You can hear the pen moving from across the table.`,
+        choices:[{label:"Correct the record and proceed in shame",next:'__done',time:30,rep:-18,san:-12,log:"Cited nonexistent policy — had to walk it back",logtype:'bad'}]
+      },
+      audit_defer:{
+        text:`Linda steps in and handles it cleanly — corrects the entry, explains the error, and moves on.\n\nAfterward she tells you: "Revenue recognition is core. You should have had that answer. Work on it."`,
+        choices:[{label:"Continue — fair feedback",next:'__done',time:30,rep:2,sal:20,log:"Linda handled audit question — said to build your own answers",logtype:'warn'}]
+      },
+    }
+  },
+
+  11:{
+    title:"DAY 11 — FRAUD ALERT",
+    tasks:["Notice invoice pattern","Investigate ACME Solutions","Trace payments to source","Report findings"],
+    art:`  🚨 ANOMALY DETECTED\n  ─────────────────────\n  Vendor: ACME Solutions\n  Last month:  3 invoices\n  This month: 47 invoices\n  Address: P.O. Box\n  Contact: Gmail account`,
+    intro:`While pulling audit documents you notice something odd. ACME Solutions: 47 invoices this month. Last month, 3. All for "consulting services" with no deliverables listed.\n\nThe address is a P.O. box. The phone goes to voicemail. The email is a personal Gmail.\n\nYou dig deeper.`,
+    nodes:{
+      start:{
+        text:`$340,000 paid to ACME Solutions in eight months. Every invoice approved by one person: Dennis, a manager who joined nine months ago.\n\nThe P.O. box for ACME Solutions is in the same zip code as Dennis's home address. You cross-reference it twice to make sure you're reading it correctly.\n\nYou are.`,
+        choices:[
+          {label:"Write a detailed memo with every finding and report to the CFO and compliance officer immediately",next:'fraud_report',time:30,rep:20,sal:30,log:"Fraud findings reported to CFO and compliance in writing",logtype:'good'},
+          {label:"Confront Dennis privately — give him a chance to explain before escalating",next:'fraud_confront',time:20,rep:-15,san:-5,log:"Confronted Dennis — he destroyed files before HR could act",logtype:'bad'},
+          {label:"Wait and gather more evidence before saying anything — you want to be certain",next:'fraud_wait',time:0,rep:-20,san:0,log:"Delayed report — $40K more paid to ACME before flag triggered",logtype:'bad'},
+          {label:"Quietly reverse the most recent invoices to minimize exposure before reporting",next:'fraud_reverse',rep:-40,san:0,jail:true,jailReason:"You altered financial records connected to a suspected fraud investigation. Even with good intentions, this constitutes obstruction of justice.",jailLaw:"18 U.S.C. § 1519 — Obstruction of justice. Altering or destroying records during an investigation carries up to 20 years imprisonment.",log:"Altered fraud records — arrested",logtype:'bad',choices:[]},
+        ]
+      },
+      fraud_report:{
+        text:`You hand the memo to the CFO at 2 PM. By 3 PM, Dennis is on administrative leave. By 5 PM, the FBI has been contacted.\n\nDennis was running a ghost vendor scheme — invoices to a shell company he owned. He is eventually charged with wire fraud.\n\nYou receive a firm-wide acknowledgment for "exceptional professional conduct." You print it and keep it.`,
+        choices:[{label:"Continue — you did exactly the right thing",next:'__done',time:20,rep:20,sal:50,san:-5,log:"Fraud scheme uncovered — FBI involved, Dennis charged",logtype:'good'}]
+      },
+      fraud_confront:{
+        text:`Dennis immediately requests emergency personal leave. Before HR can act, he has deleted files and left the building with a laptop.\n\nYour confrontation, however well-intentioned, gave a suspect time to destroy evidence. The investigation is now harder and the legal case is weaker.\n\n"Never confront," the CFO tells you afterward. "Report."`,
+        choices:[{label:"Continue — critical lesson",next:'__done',time:30,rep:-15,san:-15,log:"Confronting Dennis allowed him to destroy evidence",logtype:'bad'}]
+      },
+      fraud_wait:{
+        text:`You wait three more weeks. In that time, $40,000 more is paid to ACME Solutions before a separate routine review triggers a flag.\n\nWhen the investigation begins, you are in a meeting where someone asks why no one flagged the pattern sooner. You are one of the people who could have flagged it.\n\nIt is a very uncomfortable meeting.`,
+        choices:[{label:"Continue — delay had real consequences",next:'__done',time:10,rep:-18,san:-12,log:"Delayed fraud report — $40K more paid while you waited",logtype:'bad'}]
+      },
+    }
+  },
+
+  12:{
+    title:"DAY 12 — TAX SEASON",
+    tasks:["Generate 47 W-2s","Generate 23 Form 1099s","Fix 8 flagged errors","E-file by 5 PM"],
+    art:`  🗓 JANUARY 31\n  ━━━━━━━━━━━━━━━━━━━━\n  W-2s due: TODAY\n  1099s due: TODAY\n  Lunch: Pretzels at desk\n  Social life: NULL`,
+    intro:`January 31. W-2s and 1099s are due today for 47 employees and 23 contractors. The payroll system has flagged 8 errors. The printer jammed once and it's only 8:30 AM.\n\nYour desk has three sticky notes on it from yesterday. You didn't write them. You don't know what they mean.`,
+    nodes:{
+      start:{
+        text:`While generating 1099s you notice contractor Priya was paid $598 total this year — $2 under the IRS $600 reporting threshold. No 1099 required at that amount.\n\nBut you also notice: her rate in the system is entered incorrectly. She should have received $620. Someone keyed the rate wrong in October.`,
+        choices:[
+          {label:"Correct the payment error, bring her to $620, and issue the 1099 correctly",next:'1099_correct',time:25,rep:10,sal:20,log:"Corrected contractor payment error and issued accurate 1099",logtype:'good'},
+          {label:"Leave her at $598 — two dollars under threshold means less paperwork",next:'1099_leave',time:5,rep:-10,san:2,log:"Left $2 error — Priya noticed and filed an amendment",logtype:'bad'},
+          {label:"Issue the 1099 at $598 without correcting the underlying error",next:'1099_wrong',time:10,rep:-8,san:0,log:"Filed 1099 with known incorrect amount",logtype:'bad'},
+          {label:"Call Priya, explain the discrepancy, and give her a heads-up before filing",next:'1099_call',time:20,rep:12,sal:15,log:"Called contractor about error before filing — she was grateful",logtype:'good'},
+        ]
+      },
+      '1099_correct':{
+        text:`You process the $22 adjustment and issue the 1099 for $620. The records are accurate.\n\nPriya emails later: "Thanks for catching that — I was worried about my numbers."\n\nYou have made someone's tax season marginally less stressful. This is its own reward.`,
+        choices:[{label:"E-file everything and close out",next:'__done',time:40,rep:5,sal:35,log:"W-2s and 1099s filed correctly and on time",logtype:'good'}]
+      },
+      '1099_leave':{
+        text:`Priya reconciles her invoices against her 1099 and finds she's short $22. She emails asking for a correction.\n\nYou file an amended 1099. Amendments take twice as long as original filings. You explain to Linda why you didn't catch the rate error the first time.\n\n"Accuracy first," Linda says.`,
+        choices:[{label:"File the amendment",next:'__done',time:40,rep:-8,san:-5,log:"Amended Priya's 1099 — avoidable",logtype:'bad'}]
+      },
+      '1099_wrong':{
+        text:`You file $598. Priya notices the discrepancy against her invoices and contacts you. An amended filing is required.\n\nLinda asks why you filed a known incorrect amount without correcting it.\n\n"Speed is not the goal," she says. "Accuracy is the goal."`,
+        choices:[{label:"File the amendment",next:'__done',time:30,rep:-10,san:-8,log:"Filed incorrect 1099 — amendment required, Linda's accuracy speech",logtype:'bad'}]
+      },
+      '1099_call':{
+        text:`Priya is surprised anyone called. "No one has ever done that before," she says.\n\nYou process the correction and file accurately. You note the interaction in the client file.\n\nSmall acts of thoroughness have long memories.`,
+        choices:[{label:"E-file and wrap the day",next:'__done',time:40,rep:8,sal:30,san:3,log:"Proactively called contractor — appreciated and noted in file",logtype:'good'}]
+      },
+    }
+  },
+
+  13:{
+    title:"DAY 13 — CLIENT MEETING",
+    tasks:["Prepare financials analysis","Attend Henderson LLC meeting","Handle Section 179 question","Handle backdating request"],
+    art:`  👔 Henderson LLC\n  Revenue: $4.2M/year\n  Mood: Looking to save money\n  Your job: Know the line\n  The line: Exists`,
+    intro:`Henderson LLC — your firm's biggest client. Greg Henderson wants to discuss tax strategy. You've reviewed his financials. Two of his three ideas are completely legitimate. One of them is not.\n\nYou will know which one when you hear it. The question is what you say when you do.`,
+    nodes:{
+      start:{
+        text:`The first two items — bonus depreciation and retirement plan contributions — go smoothly. Then Greg leans forward.\n\n"Last thing. I made a $50,000 charitable donation on January 15th. That's this year. But I really need it to show up in last year's taxes. Can we backdate it to December 31?"\n\nHe's smiling. He thinks this is a small ask.`,
+        choices:[
+          {label:"'No — backdating documents is tax fraud. I can't do it and I wouldn't recommend anyone who would.'",next:'backdate_no',time:20,rep:15,sal:25,log:"Declined backdating request clearly and directly",logtype:'good'},
+          {label:"'Let me check with my manager and see what options we have.'",next:'backdate_check',time:10,rep:-10,san:-5,log:"Deferred fraud question to manager instead of refusing",logtype:'bad'},
+          {label:"'Sure — I'll just update the date in the system.'",next:'backdate_yes',rep:-100,sal:0,jail:true,jailReason:"You agreed to backdate a financial document to obtain a fraudulent tax deduction for a client.",jailLaw:"26 U.S.C. § 7206 — Aiding and assisting in filing a false return. Up to 3 years prison + $250,000 fine. Your license is revoked. Henderson is also under investigation.",log:"Agreed to backdate documents — arrested",logtype:'bad',choices:[]},
+          {label:"Decline the backdating but immediately pivot to finding him legitimate current-year savings",next:'backdate_pivot',time:25,rep:20,sal:30,log:"Refused backdating — found $18K in legitimate deductions instead",logtype:'good'},
+        ]
+      },
+      backdate_no:{
+        text:`Greg is quiet for a beat. Then: "Okay. I figured it was worth asking."\n\nHe doesn't fire you. You spend the next 30 minutes finding him $18,000 in legitimate deductions he'd missed.\n\nHe leaves satisfied. Linda calls it "textbook client handling." You have no notes on the meeting except good ones.`,
+        choices:[{label:"Write up the notes and close out",next:'__done',time:20,rep:8,sal:40,log:"Henderson meeting: fraud declined, $18K in legit savings found",logtype:'good'}]
+      },
+      backdate_check:{
+        text:`Linda's answer is the same one you should have given, delivered through an extra layer and without conviction.\n\nGreg notices the hesitation.\n\nAfterward Linda says: "Never send a fraud question to 'let me check.' The answer to backdating documents is always no. Immediately."`,
+        choices:[{label:"Continue — lesson noted",next:'__done',time:25,rep:-8,sal:20,log:"Linda said 'the answer is always no — immediately'",logtype:'warn'}]
+      },
+      backdate_pivot:{
+        text:`Greg blinks. Then: "What are we missing?"\n\nYou find a Section 179 deduction, a missed home office allowance, and a charitable giving strategy that saves him more over two years than the fraudulent approach would have saved in one.\n\nGreg shakes your hand. "Best meeting we've had," he says.`,
+        choices:[{label:"Write it up and celebrate quietly",next:'__done',time:20,rep:15,sal:45,san:5,log:"Declined fraud, delivered better legitimate outcome — Greg thrilled",logtype:'good'}]
+      },
+    }
+  },
+
+  14:{
+    title:"DAY 14 — QUARTERLY FINANCIALS",
+    tasks:["Compile income statement","Compile balance sheet","Handle CEO's request","Submit to the board"],
+    art:`  Q3 ACTUAL:\n  ────────────────────\n  Revenue:  $2,847,293\n  Expenses: $2,612,847\n  Net:        $234,446\n  CEO wants: $350,000\n  Gap:        $115,554`,
+    intro:`Q3 financials are due for Friday's board meeting. The numbers are compiled. Net income: $234,446.\n\nThe CEO calls you at 10 AM. He does not go through Linda. He calls you directly.\n\n"I need Q3 net income to show $350,000. We have investors watching. Find the revenue."`,
+    nodes:{
+      start:{
+        text:`There is no hidden $115,554. You have reviewed every transaction. The number is $234,446.\n\nThe CEO is asking you to invent revenue that does not exist.\n\nHe is still on the phone.`,
+        choices:[
+          {label:"'I can't do that — it would be financial statement fraud. I need to document this request.'",next:'ceo_refuse',time:20,rep:20,sal:30,log:"Refused CEO request — documented it in writing",logtype:'good'},
+          {label:"'Let me see what I can find.' Then submit the correct number and say nothing more.",next:'ceo_stall',time:30,rep:-5,sal:20,log:"Stalled CEO, submitted correct number — awkward outcome",logtype:'warn'},
+          {label:"Record $115K in 'anticipated Q4 contracts' to hit the number the CEO wants",next:'ceo_inflate',rep:-100,sal:0,jail:true,jailReason:"You inflated quarterly revenue on financial statements presented to the board and to investors. This is securities fraud.",jailLaw:"Sarbanes-Oxley Act § 802 + SEC Rule 10b-5 — Financial statement fraud and securities fraud. Up to 20 years imprisonment. The CEO is also under investigation.",log:"Inflated Q3 revenue for CEO — securities fraud — arrested",logtype:'bad',choices:[]},
+          {label:"Tell the CEO you need to loop in Linda and the CFO before making any changes",next:'ceo_escalate',time:15,rep:15,sal:25,log:"Escalated CEO pressure to CFO and Partner",logtype:'good'},
+        ]
+      },
+      ceo_refuse:{
+        text:`Silence.\n\n"Fine," the CEO says. He hangs up.\n\nYou write a brief email to Linda and the CFO documenting that the request was made and that you declined. You submit $234,446.\n\nThe board meeting goes smoothly. Nobody questions the number. The CEO doesn't speak to you for several weeks. This is a completely acceptable outcome.`,
+        choices:[{label:"Submit the correct financials",next:'__done',time:20,rep:12,sal:35,log:"Correct Q3 financials submitted — CEO silence noted",logtype:'good'}]
+      },
+      ceo_stall:{
+        text:`You submit $234,446. The CEO asks why the number didn't change. You explain you couldn't find additional revenue.\n\nHe is annoyed. Nothing bad happens legally, but Linda later says you should have been clearer upfront.\n\n"Stalling implies you were looking for a way to comply," she says.`,
+        choices:[{label:"Continue — awkward but legal",next:'__done',time:15,rep:-5,sal:20,log:"Correct number submitted — CEO annoyed, Linda flagged the stall",logtype:'warn'}]
+      },
+      ceo_escalate:{
+        text:`Linda and the CFO handle a conversation with the CEO that you are not in. The CEO does not call you again.\n\nThe CFO passes your desk afterward and says, simply: "Smart move."\n\nTwo words. You think about them for most of the afternoon.`,
+        choices:[{label:"Submit the correct Q3 financials",next:'__done',time:20,rep:15,sal:30,san:5,log:"CFO said 'smart move' after CEO escalation",logtype:'good'}]
+      },
+    }
+  },
+
+  15:{
+    title:"DAY 15 — CASH FLOW CRISIS",
+    tasks:["Run AR aging report","Call 5 overdue clients","Assess Norwood bad debt","Prepare 90-day forecast"],
+    art:`  💸 CASH FLOW SUMMARY\n  Operating:  -$180,000 ⚠\n  Investing:  -$450,000 ⚠\n  Financing:  +$500,000\n  Runway: ~47 days`,
+    intro:`The cash flow projection is alarming. Forty-seven days of runway. $380,000 in outstanding receivables could extend that — if you can collect it.\n\nOne account: Norwood Inc. They filed for bankruptcy six months ago. Their balance is $40,000. It is almost certainly uncollectable.`,
+    nodes:{
+      start:{
+        text:`You've reached four of five overdue clients. One paid. Three committed to dates. Then there's Norwood.\n\nBankrupt. $40,000. No realistic path to collection. But it's sitting on your books as a current asset.\n\nYou need to decide how to treat it.`,
+        choices:[
+          {label:"Write it off as bad debt expense — document the bankruptcy filing, the date, the reasoning",next:'debt_writeoff',time:30,rep:10,sal:25,log:"Wrote off Norwood $40K bad debt with full documentation",logtype:'good'},
+          {label:"Keep it on the books — bankruptcy proceedings can sometimes yield partial recovery",next:'debt_keep',time:5,rep:-12,san:0,log:"Left uncollectable receivable on books — overstated assets",logtype:'bad'},
+          {label:"Record a $40K revenue entry to offset the loss on the P&L — it balances out",next:'debt_offset',rep:-50,san:0,jail:true,jailReason:"You recorded fictitious revenue to conceal a loss on financial statements, misrepresenting the company's financial position.",jailLaw:"SEC Rule 10b-5 + GAAP violations — Recording fictitious revenue is securities fraud. Up to 20 years imprisonment.",log:"Recorded fake revenue to offset loss — arrested",logtype:'bad',choices:[]},
+          {label:"Bring Linda your recommendation and analysis before acting",next:'debt_flag',time:20,rep:12,sal:20,log:"Flagged bad debt analysis to Linda before writing off",logtype:'good'},
+        ]
+      },
+      debt_writeoff:{
+        text:`You file the write-off with complete documentation: the bankruptcy filing date, the outstanding balance, and a written explanation of why further collection is not reasonably expected.\n\nThe financial statements now accurately reflect reality.\n\nThe 47-day runway is now 51. This is not good. But it is true.`,
+        choices:[{label:"Deliver the 90-day forecast to the CFO",next:'__done',time:30,rep:8,sal:30,log:"Cash flow forecast delivered — accurate and complete",logtype:'good'}]
+      },
+      debt_keep:{
+        text:`You leave it. During the next audit, the examiner asks for an update on the Norwood balance.\n\n"They filed for bankruptcy six months ago," you say.\n\n"And it's still classified as a current receivable?"\n\nYou can hear the note being written from across the table.`,
+        choices:[{label:"Write it off now — better late than forced",next:'__done',time:20,rep:-12,san:-8,log:"Auditors forced the write-off — should have been proactive",logtype:'bad'}]
+      },
+      debt_flag:{
+        text:`Linda reviews your analysis and says: "Write it off. Document everything — bankruptcy date, balance, your reasoning."\n\nYou do. The books are accurate.\n\nShe adds a note to your file: "Brings issues forward with supporting analysis. Good professional habit."\n\nThis is the second time that exact sentence appears in your file.`,
+        choices:[{label:"Deliver the forecast and close out",next:'__done',time:25,rep:10,sal:25,san:3,log:"Linda: 'Good professional habit' — second note, same phrase",logtype:'good'}]
+      },
+    }
+  },
+
+  16:{
+    title:"DAY 16 — INTERNAL CONTROLS",
+    tasks:["Complete controls checklist","Document self-approval finding","Decide how to escalate","Recommend new policy"],
+    art:`  🔒 CONTROLS REVIEW\n  ───────────────────────\n  Finding: Manager approving\n  own expense reports\n  Duration: 14 months\n  Amount: $67,000\n  Manager: Well-liked`,
+    intro:`Routine internal controls review. You find something that is not routine.\n\nA manager named Phil has been approving his own expense reports for 14 months. Total: $67,000. No one noticed. Phil coaches the firm softball team. He has an excellent laugh.\n\nThe $67,000 is real.`,
+    nodes:{
+      start:{
+        text:`You have documented every transaction. The evidence is unambiguous. Phil's name is on the approval for his own expenses, repeatedly, for over a year.\n\nYou must now decide what to do with what you know.`,
+        choices:[
+          {label:"Report immediately to the CFO and HR in a detailed written memo — this is your professional obligation",next:'controls_report',time:25,rep:15,sal:30,log:"Self-approval finding reported to CFO and HR in writing",logtype:'good'},
+          {label:"Talk to Phil privately first — maybe there's an explanation you're missing",next:'controls_phil',time:20,rep:-15,san:-5,log:"Confronted Phil before reporting — HR said not to do this",logtype:'bad'},
+          {label:"File it in the controls document and let someone more senior find it",next:'controls_quiet',time:5,rep:-25,san:5,log:"Buried finding — discovered by auditors 3 months later",logtype:'bad'},
+          {label:"Discuss with Linda first and ask how to handle the escalation correctly",next:'controls_linda',time:15,rep:10,sal:20,log:"Discussed escalation process with Linda before reporting",logtype:'good'},
+        ]
+      },
+      controls_report:{
+        text:`HR opens an investigation. Fourteen of the 67 individual reports are determined to be unsupported. Phil is required to reimburse $22,000 and placed on a performance improvement plan.\n\nThe firm updates its expense controls to require dual sign-off.\n\nYou are recognized in the internal audit committee's quarterly summary by name.`,
+        choices:[{label:"Recommend the new policy and close the review",next:'__done',time:20,rep:10,sal:35,log:"Controls finding resolved — audit committee recognized you",logtype:'good'}]
+      },
+      controls_phil:{
+        text:`Phil is surprised but not defensive. He says many expenses were legitimate and he didn't realize self-approval was a problem.\n\nHR finds out you spoke to him first. They are not pleased.\n\n"You should have reported before confronting," HR says. "Even well-intentioned conversations give subjects time to prepare a narrative. Report first."`,
+        choices:[{label:"Submit the formal report now",next:'__done',time:25,rep:-10,san:-10,log:"HR: 'Report first, then investigate' — noted firmly",logtype:'bad'}]
+      },
+      controls_quiet:{
+        text:`Three months later, the external auditors find it. They ask why it wasn't addressed in your controls review.\n\nYou are the person who answers that question.\n\nYour name appears in the audit deficiency report under "delayed identification of control weakness."`,
+        choices:[{label:"Continue — your name is in a report you didn't want to be in",next:'__done',time:10,rep:-25,san:-15,log:"Audit deficiency report includes your name",logtype:'bad'}]
+      },
+      controls_linda:{
+        text:`Linda says: "CFO and HR, in writing, today." She offers to walk with you.\n\nYou go together. The investigation begins. Everything is handled correctly.\n\n"This is always uncomfortable," Linda says afterward. "It doesn't get easier. But it's the job."`,
+        choices:[{label:"Recommend the new controls policy",next:'__done',time:25,rep:12,sal:30,san:2,log:"Linda: 'It's always uncomfortable. It's the job.'",logtype:'good'}]
+      },
+    }
+  },
+
+  17:{
+    title:"DAY 17 — THE RESTATEMENT",
+    tasks:["Assess the prior period error","Prepare 3 quarters of corrections","Draft public disclosure","File amended statements"],
+    art:`  📢 RESTATEMENT REQUIRED\n  ─────────────────────────\n  Error: $127K overstated revenue\n  Quarters affected: 3\n  Who made the error: not you\n  Whose problem: yours`,
+    intro:`A prior accountant applied the wrong revenue recognition policy to a long-term contract. Revenue was overstated by $127,000 across three quarters. A restatement is required.\n\nThe restatement will be public. Investors and creditors will read it. The words you choose matter as much as the numbers.`,
+    nodes:{
+      start:{
+        text:`The correcting journal entries are prepared. Now you must write the public disclosure language.\n\nThis paragraph will appear in the amended financial statements. It will be read by people making decisions based on what you write.`,
+        choices:[
+          {label:"'The Company identified a material error in revenue recognition. Prior period financials have been restated to correct the overstatement.'",next:'restate_correct',time:30,rep:15,sal:30,log:"Drafted accurate, transparent restatement disclosure",logtype:'good'},
+          {label:"'A minor accounting adjustment was made with no material impact on our ongoing operations.'",next:'restate_minimize',rep:-40,san:0,jail:true,jailReason:"You deliberately minimized and mischaracterized a material financial restatement in public investor communications.",jailLaw:"15 U.S.C. § 78j + SEC Regulation S-K — Misleading investors through inadequate disclosure. Up to 20 years imprisonment.",log:"Minimized material restatement in disclosure — securities fraud",logtype:'bad',choices:[]},
+          {label:"'Revenue was adjusted for strategic purposes to better align with current business conditions.'",next:'restate_vague',rep:-35,san:0,jail:true,jailReason:"You described a mandatory error correction as a 'strategic adjustment' — a deliberate mischaracterization to mislead investors.",jailLaw:"SEC Rule 10b-5 — Material misrepresentation in investor communications. Up to 20 years imprisonment.",log:"Used misleading language for restatement — securities fraud",logtype:'bad',choices:[]},
+          {label:"Have the CFO and legal counsel review the disclosure language before filing anything",next:'restate_review',time:20,rep:10,sal:20,log:"Had legal and CFO review disclosure before filing",logtype:'good'},
+        ]
+      },
+      restate_correct:{
+        text:`The disclosure is clear and direct. Several investors note the transparency in their correspondence. One analyst writes that the firm handled the restatement "professionally and forthrightly."\n\nA clean restatement, properly disclosed, is addressed and forgotten. A poorly disclosed one is cited in litigation for years.\n\nYou filed the clean version.`,
+        choices:[{label:"File the amended statements and close this chapter",next:'__done',time:20,rep:10,sal:35,log:"Restatement handled with full transparency — investors noted it",logtype:'good'}]
+      },
+      restate_review:{
+        text:`Legal makes two small wording changes. The CFO approves.\n\n"Always have counsel review disclosures," the CFO says. "Good instinct."`,
+        choices:[{label:"File the amended statements",next:'__done',time:20,rep:10,sal:25,san:2,log:"CFO and legal approved disclosure — 'always have counsel review'",logtype:'good'}]
+      },
+    }
+  },
+
+  18:{
+    title:"DAY 18 — YEAR-END CLOSE",
+    tasks:["Close revenue accounts","Close expense accounts","Calculate retained earnings","Final trial balance"],
+    art:`  📅 DECEMBER 31\n  ━━━━━━━━━━━━━━━━━\n  Every account. Balanced.\n  Every entry. Documented.\n  Every zero. Earned.`,
+    intro:`Year-end close. The big one. Every temporary account closed. Every accrual confirmed. Retained earnings calculated and posted correctly.\n\nIf you've been diligent all year, this is hard. If you haven't — this is much worse.`,
+    nodes:{
+      start:{
+        text:`You're closing accounts when you realize there's an $8,000 accrual missing. A vendor agreement was signed in December. Services were delivered in December. The invoice hasn't arrived yet — but under GAAP's matching principle, the expense belongs in December regardless.\n\nNo invoice. Clear obligation. Year-end today.`,
+        choices:[
+          {label:"Record the accrual with supporting documentation — services delivered means the expense is real",next:'yearend_accrue',time:20,rep:12,sal:25,log:"Correctly recorded unvoiced accrual at year-end",logtype:'good'},
+          {label:"Wait for the invoice — no paper document means no entry tonight",next:'yearend_wait',time:5,rep:-15,san:0,log:"Skipped accrual — prior period adjustment flagged by auditors",logtype:'bad'},
+          {label:"Record $4,000 tonight and $4,000 next month — split the risk",next:'yearend_split',time:10,rep:-10,san:0,log:"Arbitrary accrual split — not supported by GAAP",logtype:'bad'},
+          {label:"Ask Linda to review the vendor agreement before you record it",next:'yearend_linda',time:20,rep:8,sal:15,log:"Asked Linda to review vendor agreement before accrual",logtype:'good'},
+        ]
+      },
+      yearend_accrue:{
+        text:`You record the $8,000 with a clear note: vendor agreement date, services delivered, invoice expected in January. Proper documentation.\n\nThe trial balance runs clean at 8:47 PM.\n\nYou sit quietly for a moment. Every debit has its credit. Every account is reconciled. You have closed the books on an entire fiscal year.\n\nIt is a better feeling than you expected.`,
+        choices:[{label:"Save your work and go home",next:'__done',time:30,rep:8,sal:45,san:5,log:"Year-end close complete at 8:47 PM — books balanced",logtype:'good'}]
+      },
+      yearend_wait:{
+        text:`The invoice arrives in mid-January. You record it in the new year. Three weeks later, auditors note it as a prior period adjustment.\n\n"If services were rendered in December, the expense belongs in December," Thompson says.\n\nYou know this. You knew it then.`,
+        choices:[{label:"Record the adjustment and keep moving",next:'__done',time:30,rep:-12,san:-10,log:"Missed accrual — auditors required prior period adjustment",logtype:'bad'}]
+      },
+      yearend_linda:{
+        text:`Linda confirms: record it. Services delivered, matching principle applies.\n\nYou record it, close the books, and the trial balance is clean.\n\n"You're getting faster at knowing when to ask and when to just decide," Linda says.\n\nThis is, for Linda at year-end, practically a hug.`,
+        choices:[{label:"Wrap up year-end and head home",next:'__done',time:25,rep:8,sal:30,san:4,log:"Linda: 'Getting faster at knowing when to ask vs decide'",logtype:'good'}]
+      },
+    }
+  },
+
+  19:{
+    title:"DAY 19 — CPA EXAM PREP",
+    tasks:["Morning study session","Complete practice questions","Finish your actual job","Schedule the exam"],
+    art:`  📚 CPA EXAM: 44 DAYS OUT\n  ━━━━━━━━━━━━━━━━━━━━━━━\n  Sections: 4\n  Hours needed: 300+\n  Hours logged: 14\n  Recommended pace: 7/day`,
+    intro:`The CPA exam is 44 days away. You need 300 study hours. You have logged 14. You are also fully employed with a full caseload.\n\nA colleague who passed says: "Block the early mornings. Nothing good happens after 9 PM anyway."\n\nYou have two hours before the workday starts.`,
+    nodes:{
+      start:{
+        text:`Study materials open. A practice question appears:\n\n"A contingent liability should be accrued in the financial statements when it is:\nA) Possible and the amount is estimable\nB) Probable and can be reasonably estimated\nC) Certain to occur\nD) Disclosed only in the footnotes"\n\nYou think you know this one.`,
+        choices:[
+          {label:"Answer B — Probable and reasonably estimable, per ASC 450",next:'cpa_b',time:30,rep:5,sal:15,san:2,log:"Answered contingency question correctly — ASC 450",logtype:'good'},
+          {label:"Answer A — Possible and estimable feels more conservative and therefore safer",next:'cpa_a',time:30,rep:0,san:-3,log:"Answered contingency question incorrectly — studied the correction",logtype:'warn'},
+          {label:"Skip the study session — the exam is still weeks away and you're tired",next:'cpa_skip',time:0,rep:-5,san:5,log:"Skipped study — now 16 hours behind pace",logtype:'bad'},
+          {label:"Complete the full two-hour session, then take a 15-minute walk before starting work",next:'cpa_full',time:30,rep:5,sal:10,san:5,log:"Full study session + walk — building the right habits",logtype:'good'},
+        ]
+      },
+      cpa_b:{
+        text:`Correct. Under ASC 450, a contingent liability is accrued when it is probable and can be reasonably estimated. Possible means footnote disclosure only.\n\nYou work through 30 more questions. Sixteen right. Fourteen wrong. Progress.\n\nYou arrive at your desk feeling sharper than yesterday.`,
+        choices:[{label:"Complete the workday",next:'__done',time:60,rep:3,sal:30,san:2,log:"Good study session — 16/30 correct, improving",logtype:'good'}]
+      },
+      cpa_a:{
+        text:`Incorrect. The study guide explains: ASC 450 requires probable, not merely possible. "Possible" triggers footnote disclosure only.\n\nYou write it down three times. Repetition is how this sticks.\n\nYou continue for 90 more minutes. It is hard. It is supposed to be.`,
+        choices:[{label:"Complete the workday",next:'__done',time:60,rep:0,sal:25,san:-2,log:"Learned ASC 450 the hard way — wrote it down three times",logtype:'warn'}]
+      },
+      cpa_skip:{
+        text:`You sleep until 7:30. You feel better physically.\n\nThe study deficit is now 16 hours behind schedule.\n\nYou tell yourself you'll make it up on the weekend. Statistically, 60% of people who say this on a weekday do not make it up on the weekend.`,
+        choices:[{label:"Complete the workday",next:'__done',time:60,rep:-3,sal:25,san:3,log:"Skipped study — 16 hours behind schedule now",logtype:'bad'}]
+      },
+      cpa_full:{
+        text:`Two hours of study. Fifteen-minute walk. You arrive at your desk at 8:45 with a clear head and a slightly faster resting heartbeat from the walk.\n\nMarcus notices. "You seem focused today."\n\nYou are. This is what consistency feels like when it starts to compound.`,
+        choices:[{label:"Complete the workday and schedule the exam date",next:'__done',time:60,rep:5,sal:30,san:5,log:"Full study + walk — Marcus noticed, exam date scheduled",logtype:'good'}]
+      },
+    }
+  },
+
+  20:{
+    title:"DAY 20 — ONE MONTH IN",
+    tasks:["Attend 30-day performance review","Complete self-evaluation","Set 90-day goals","Reflect on the trail so far"],
+    art:`  🏁 30-DAY REVIEW\n  ━━━━━━━━━━━━━━━━━━━━━\n  Days survived: 20\n  Errors made: some\n  Lessons learned: more\n  Coffee consumed: unknown`,
+    intro:`Linda's office. 10 AM. Your 30-day review.\n\nYou bring a notepad. You sit across from her. She has a folder that you hope contains mostly the good entries from your work log.\n\nYou think about Day 1. The sticky note. The three Stuff folders. The invoice you may or may not have recorded correctly.\n\nOne month. Many miles.`,
+    nodes:{
+      start:{
+        text:`Linda reviews her notes. Then she looks up.\n\n"Overall — solid first month. Good instincts on several things. Some process improvements still needed. One question before we set goals: what's your weakest area right now? Honestly."`,
+        choices:[
+          {label:"'Documentation — I've been corrected on it twice and I'm actively working to make it automatic.'",next:'review_honest',time:15,rep:15,sal:20,san:5,log:"Honest, specific self-assessment — Linda was pleased",logtype:'good'},
+          {label:"'I honestly don't think I have significant weaknesses at this point.'",next:'review_none',time:10,rep:-20,san:0,log:"Said 'no weaknesses' — Linda assigned a corrective self-assessment",logtype:'bad'},
+          {label:"'Maybe client communication? I think I'm pretty solid everywhere else.'",next:'review_vague',time:10,rep:-5,san:2,log:"Vague self-assessment — Linda pushed back and asked for specifics",logtype:'warn'},
+          {label:"'Revenue recognition — specifically complex multi-element arrangements. I've read ASC 606 twice and I want to go deeper.'",next:'review_specific',time:15,rep:18,sal:25,san:5,log:"Highly specific self-assessment with action plan — Linda was impressed",logtype:'good'},
+        ]
+      },
+      review_honest:{
+        text:`Linda nods slowly.\n\n"That's accurate. And the fact that you know it is half the battle."\n\nShe writes something positive in the folder.\n\nYou set 90-day goals. The meeting ends with a handshake.\n\n"You're going to be good at this," she says.\n\nYou walk back to your desk. You open the Chart of Accounts — the right one. You get to work.`,
+        choices:[{label:"Begin Day 21 of your accounting career",next:'__done',time:20,rep:10,sal:50,san:8,log:"Linda: 'You're going to be good at this' — first month complete",logtype:'good'}]
+      },
+      review_none:{
+        text:`Linda writes something without looking up.\n\n"In 15 years I have never met a first-month accountant with no weaknesses. I've met several who thought they had none. None of them are here anymore."\n\nShe gives you homework: a two-page honest self-assessment due Friday.\n\nYou leave the meeting feeling smaller than when you entered it.`,
+        choices:[{label:"Write the corrective self-assessment",next:'__done',time:30,rep:-15,san:-12,log:"Assigned corrective self-assessment after claiming no weaknesses",logtype:'bad'}]
+      },
+      review_vague:{
+        text:`Linda tilts her head. "Client communication. Specifically?"\n\nYou don't have a specific.\n\n"The work is in the specifics," she says. "Vague self-awareness doesn't generate improvement. Come back to me with something concrete by end of week."\n\nFair.`,
+        choices:[{label:"Return with a concrete answer and continue to Day 21",next:'__done',time:20,rep:-3,sal:20,san:0,log:"Linda asked for specifics — follow-up due by end of week",logtype:'warn'}]
+      },
+      review_specific:{
+        text:`Linda stops writing.\n\nShe looks at you for a moment.\n\n"ASC 606 complex arrangements are legitimately hard. The fact that you're naming a specific standard and have a plan to go deeper — that's exactly what I look for."\n\nYou leave with a reading list, a mentor assignment, and the quiet certainty that you are exactly where you should be.\n\nYou sit at your desk. You open the Chart of Accounts. You get back to work.`,
+        choices:[{label:"Begin Day 21 — the trail continues",next:'__done',time:10,rep:15,sal:60,san:10,log:"Best possible 30-day review — mentor assigned, reading list in hand",logtype:'good'}]
+      },
+    }
+  },
+};
+
+// ENGINE
+function initGame(){
+  G={day:1,maxDays:20,rep:100,sanity:100,salary:0,clockIn:null,journal:[]};
+  clock={h:8,m:0};
+  taskIdx=0;
+  ['jail-screen','gameover-screen','win-screen'].forEach(id=>document.getElementById(id).style.display='none');
+  loadDay(1);
+}
+
+function loadDay(n){
+  C=DAYS[n];
+  taskIdx=0;
+  clock={h:8,m:0};
+  G.clockIn=null;
+  updateStatus();
+  updateTrail();
+  document.getElementById('day-title').textContent=C.title;
+  document.getElementById('scene-art').textContent=C.art;
+  document.getElementById('scene-text').textContent=C.intro;
+  document.getElementById('clock-time').textContent=fmtTime(clock);
+  document.getElementById('task-panel').style.display='none';
+  document.getElementById('next-day-btn').style.display='none';
+  showChoices([{label:'🕐  CLOCK IN — Start the day',action:'clockin'}]);
+}
+
+function clockIn(){
+  G.clockIn={...clock};
+  addJournal(`Clocked in at ${fmtTime(clock)}`,'good');
+  advTime(5);
+  document.getElementById('task-panel').style.display='block';
+  buildTaskList();
+  showNode('start');
+}
+
+function buildTaskList(){
+  const tl=document.getElementById('task-list');
+  tl.innerHTML='';
+  C.tasks.forEach((t,i)=>{
+    const d=document.createElement('div');
+    d.className='task-row'+(i===0?' active':'');
+    d.id='tr-'+i;
+    d.innerHTML=`<span class="task-icon">${i===0?'▶':'○'}</span><span>${t}</span>`;
+    tl.appendChild(d);
+  });
+}
+
+function advanceTaskUI(){
+  document.querySelectorAll('.task-row').forEach((r,i)=>{
+    if(i<taskIdx){r.className='task-row done';r.querySelector('.task-icon').textContent='✓';}
+    else if(i===taskIdx){r.className='task-row active';r.querySelector('.task-icon').textContent='▶';}
+    else{r.className='task-row';r.querySelector('.task-icon').textContent='○';}
+  });
+}
+
+function showNode(key){
+  const node=C.nodes[key];
+  if(!node){endDay();return;}
+  if(node.jail){
+    if(node.log) addJournal(node.log,node.logtype||'bad');
+    triggerJail(node.jailReason,node.jailLaw);
+    return;
+  }
+  document.getElementById('scene-text').textContent=node.text;
+  showChoices(node.choices.map(c=>({label:c.label,action:'choose',node:c})));
+}
+
+function handleChoiceNode(c){
+  if(c.time) advTime(c.time);
+  if(c.rep) G.rep=Math.min(100,Math.max(0,G.rep+c.rep));
+  if(c.san) G.sanity=Math.min(100,Math.max(0,G.sanity+c.san));
+  if(c.sal) G.salary+=c.sal;
+  if(c.log) addJournal(c.log,c.logtype||'warn');
+  updateStatus();
+
+  if(c.jail){triggerJail(c.jailReason,c.jailLaw);return;}
+  if(checkDeath()) return;
+
+  if(c.next==='__done'){
+    taskIdx++;
+    advanceTaskUI();
+    // Find the next node key from remaining tasks, or end
+    const nextNodeKey = getNextNodeKey();
+    if(nextNodeKey===null){endDay();}
+    else{showNode(nextNodeKey);}
+    return;
+  }
+
+  if(c.next){
+    const nx=C.nodes[c.next];
+    if(nx&&nx.jail){
+      if(nx.log) addJournal(nx.log,nx.logtype||'bad');
+      triggerJail(nx.jailReason,nx.jailLaw);
+      return;
+    }
+    showNode(c.next);
+  }
+}
+
+function getNextNodeKey(){
+  // Each task advances to the next 'start'-equivalent node
+  // Tasks > 0 don't have separate nodes in this structure — each task IS the story
+  // So when __done is hit, we just endDay if all tasks done
+  if(taskIdx>=C.tasks.length) return null;
+  return null; // end day after completing last task
+}
+
+function endDay(){
+  document.getElementById('scene-text').textContent=getDayEndText();
+  document.querySelectorAll('.task-row').forEach(r=>{r.className='task-row done';r.querySelector('.task-icon').textContent='✓';});
+  showChoices([{label:'🕐  CLOCK OUT — End the day',action:'clockout'}]);
+}
+
+function clockOut(){
+  const h1=G.clockIn?G.clockIn.h:8, m1=G.clockIn?G.clockIn.m:0;
+  const hoursWorked=(clock.h-h1)+(clock.m-m1)/60;
+  const ot=Math.max(0,hoursWorked-8);
+  G.salary+=250+Math.floor(ot*40);
+  if(ot>2){G.sanity=Math.max(0,G.sanity-8);addJournal(`Worked ${hoursWorked.toFixed(1)} hours — another late night`,'bad');}
+  else{addJournal(`Clocked out at ${fmtTime(clock)} — ${hoursWorked.toFixed(1)} hrs`,'good');}
+  updateStatus();
+  document.getElementById('choices').innerHTML='';
+  if(G.day>=G.maxDays){setTimeout(showWin,1200);return;}
+  document.getElementById('next-day-btn').style.display='block';
+}
+
+function nextDay(){
+  document.getElementById('next-day-btn').style.display='none';
+  G.day++;
+  loadDay(G.day);
+}
+
+function showChoices(arr){
+  const div=document.getElementById('choices');
+  div.innerHTML='';
+  arr.forEach(c=>{
+    const btn=document.createElement('button');
+    btn.className='choice-btn';
+    btn.textContent=c.label;
+    btn.onclick=()=>{
+      div.innerHTML='';
+      if(c.action==='clockin') clockIn();
+      else if(c.action==='clockout') clockOut();
+      else if(c.action==='choose') handleChoiceNode(c.node);
+    };
+    div.appendChild(btn);
+  });
+}
+
+function triggerJail(reason,law){
+  document.getElementById('jail-reason').textContent=reason;
+  document.getElementById('jail-law').textContent=law;
+  document.getElementById('jail-screen').style.display='flex';
+}
+
+function checkDeath(){
+  if(G.sanity<=0){document.getElementById('gameover-reason').textContent='Your sanity reached zero. You quit to open a food truck. The truck sells grilled cheese. It does okay.';document.getElementById('gameover-screen').style.display='flex';return true;}
+  if(G.rep<=0){document.getElementById('gameover-reason').textContent='Your professional reputation is gone. Your CPA application was denied. No firm returns your calls.';document.getElementById('gameover-screen').style.display='flex';return true;}
+  return false;
+}
+
+function showWin(){
+  const grade=G.rep>=85?'EXEMPLARY':G.rep>=65?'SOLID':G.rep>=40?'ADEQUATE':'BARELY LEGAL';
+  document.getElementById('win-body').textContent=`You completed your first month.\n\nReputation: ${G.rep}/100  |  Sanity: ${G.sanity}/100  |  Earnings: $${G.salary.toLocaleString()}\n\nPerformance grade: ${grade}\n\nThe debits balanced. The auditors did not arrest you. Linda said something kind at least twice.\n\nFor accounting, this is an excellent outcome.`;
+  document.getElementById('win-screen').style.display='flex';
+}
+
+function restartGame(){initGame();}
+
+function addJournal(text,type){
+  G.journal.unshift({text,type});
+  if(G.journal.length>25) G.journal.pop();
+  const div=document.getElementById('journal');
+  div.innerHTML=G.journal.slice(0,10).map(j=>`<div class="jentry ${j.type||''}">${j.text}</div>`).join('');
+}
+
+function updateStatus(){
+  const rs=document.getElementById('s-rep');
+  rs.textContent=G.rep;
+  rs.className='stat-value'+(G.rep<40?' crit':G.rep<65?' warn':'');
+  const ss=document.getElementById('s-san');
+  ss.textContent=G.sanity;
+  ss.className='stat-value'+(G.sanity<40?' crit':G.sanity<65?' warn':'');
+  document.getElementById('s-sal').textContent='$'+G.salary.toLocaleString();
+  document.getElementById('s-day').textContent=`${G.day}/${G.maxDays}`;
+}
+
+function updateTrail(){
+  const pct=Math.min(96,((G.day-1)/G.maxDays)*100);
+  document.getElementById('trail-fill').style.width=pct+'%';
+}
+
+function advTime(mins){
+  clock.m+=mins;
+  while(clock.m>=60){clock.m-=60;clock.h++;}
+  document.getElementById('clock-time').textContent=fmtTime(clock);
+}
+
+function fmtTime(t){
+  const h=t.h,m=String(t.m).padStart(2,'0');
+  return `${h>12?h-12:h||12}:${m} ${h>=12?'PM':'AM'}`;
+}
+
+function getDayEndText(){
+  const e=[
+    "You drive home. You think about debits and credits for the entire drive. This is your life now.",
+    "The fluorescent light in your office is flickering. Tomorrow it will still be flickering.",
+    "You check your email at 10 PM 'just to make sure.' Two urgent things came in. You answer them.",
+    "You dream about the trial balance. In the dream, it doesn't balance. You wake up anxious.",
+    "Your friends ask how work is going. 'Busy,' you say. They cannot understand.",
+    "You meant to eat lunch today. You did not eat lunch. This is becoming a pattern.",
+    "Somewhere in tonight's entries, one number is slightly off. You don't know which one yet.",
+    "You buy better coffee on the way home. Tomorrow it will taste the same.",
+    "Marcus said 'good work today.' You have been thinking about it for forty-five minutes.",
+  ];
+  return e[G.day%e.length];
+}
+
+window.onload=()=>initGame();
+</script>
+</body>
+</html>
